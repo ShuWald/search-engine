@@ -1,5 +1,4 @@
 from nltk import PorterStemmer, word_tokenize
-from invertedindex import InvertedIndex
 from .index import Index
 
 class Search:
