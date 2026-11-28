@@ -1,3 +1,5 @@
 nltk
 beautifulsoup4
 flask
+pyreadline3
+matplotlib
