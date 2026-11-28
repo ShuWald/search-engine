@@ -1,9 +1,9 @@
 from nltk import PorterStemmer, word_tokenize
-from invertedindex import InvertedIndex
+from .index import Index
 
 class Search:
     def __init__(self, file):
-        self.index = InvertedIndex(file)
+        self.index = Index(file)
         self.stemmer = PorterStemmer()
 
     def search(self, query):
@@ -13,5 +13,5 @@ class Search:
         return urls
 
     # Function responsible for fetching site contents given urls
-    def placeholder_function(self, results: list) -> dict:
-        return {result: "Not Implemented" for result in results}
+    def placeholder_function(self, results: list[int]) -> dict:
+        return {url: "Not Implemented" for url, scores in results}

@@ -6,11 +6,22 @@ venv/
 
 __pycache__/
 
-logs/*
+logs/
+tmp/
+stuff/
 
+<<<<<<< HEAD
 *.jsonl
 *.json
 *.index
 
 stuff/
 tmp/
+=======
+
+*.jsonl
+*.json
+*.index
+*.invert
+*.log
+>>>>>>> 3c47c40545d5a025010dcf7604392972104a9fbb

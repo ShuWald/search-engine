@@ -2,7 +2,7 @@ from flask import Flask
 from flask import request, jsonify
 from markupsafe import escape
 import json
-from search import Search
+from src.search import Search
 from local_model import summarize_results
 from argparse import ArgumentParser
 
