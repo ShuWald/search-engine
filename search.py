@@ -11,3 +11,7 @@ class Search:
         syms = [self.stemmer.stem(tok) for tok in toks]
         urls = self.index.query(syms)
         return urls
+
+    # Function responsible for fetching site contents given urls
+    def placeholder_function(self, results: list) -> dict:
+        return {result: "Not Implemented" for result in results}
