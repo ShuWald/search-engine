@@ -1,4 +1,3 @@
-from pylab import ndarray
 from collections import defaultdict, Counter
 import json
 from doc import Doc
@@ -9,6 +8,8 @@ from typing import Iterable
 from pathlib import Path
 from multiprocessing import Process, Pool
 import numpy as np
+import math
+import heapq
 
 log = logger.get_file_logger("Index", propagate=True)
 
@@ -18,7 +19,7 @@ def flat(xss: list[Iterable]) -> list:
         out.extend(xs)
     return out
 
-k_chunksize = 100
+k_chunksize = 2000
 
 def find_files(end: str, dirs: list[Path] | Path) -> list[Path]:
     if isinstance(dirs, list):
@@ -257,3 +258,36 @@ class Index:
                     if doc_ids[i][locs[i]]['id'] == min_id:
                         locs[i] += 1
         return result
+
+    def ranking(self, tokens, k = 10):
+        # calculate df
+
+        idfscores = dict()
+        tfidf = dict()
+
+        # query words 
+        for tok in tokens:
+            df = len(self._postings(tok))
+     
+            if(df == 0):
+                return[]
+            else:
+                idf = math.log10(self.num_docs/df)
+                idfscores[tok] = idf
+
+        matches = self.query(tokens)
+        # for each matching page, compute tfidf 
+        for url, tfs in matches:
+            total_tf_idf_score = 0 
+            # for each query word 
+            for i in range(len(tokens)):
+               tok = tokens[i]
+               tf = tfs[i]
+               total_tf_idf_score += (1+math.log10(tf))*idfscores[tok]
+            tfidf[url] = total_tf_idf_score
+
+        scored_urls = [(score, url) for url, score in tfidf.items()]
+        topk = heapq.nlargest(k, scored_urls)
+
+        return [url for score, url in topk]
+        

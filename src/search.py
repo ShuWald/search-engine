@@ -10,5 +10,5 @@ class Search:
     def search(self, query):
         toks = word_tokenize(query)
         syms = [self.stemmer.stem(tok) for tok in toks]
-        urls = self.index.query(syms)
+        urls = self.index.ranking(syms)
         return urls
