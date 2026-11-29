@@ -29,6 +29,8 @@ def create_graph(dir : Path):
        expect whole graph creation to halt when encountering bad file/error'''
     valid_url_IDS = set() # first pass contains IDS of all valid URLS in corpus
 
+    Path("graph.txt").write_text("") # make file or wipe it if it has data
+
     # first pass
     for file in dir.rglob("*.json"):
         with file.open("r", encoding="utf-8") as file:
@@ -66,6 +68,15 @@ def create_graph(dir : Path):
             # add line to page
             graph.write(line)
 
-
+def get_graph():
+    '''returns a dict of the graph for usage in pagerank'''
+    graph = {}
+    with open("graph.txt", "r", encoding="utf-8") as file:
+        for line in file:
+            split_line = [int(x) for x in line.split()]
+            if not split_line:
+                continue
+            
+            graph[int(split_line[0])] = split_line[1:]
         
-    
+    return graph
