@@ -248,7 +248,7 @@ class Index:
             # TODO: broken on multiple input
             min_id = min(ds[l]['id'] for ds, l in zip(doc_ids, locs))
             if all(ds[l]['id'] == min_id for ds, l in zip(doc_ids, locs)):
-                result.append((self.doc_urls[min_id], list(ds[l]['score'] for ds, l in zip(doc_ids, locs))))
+                result.append((self.doc_urls[min_id], list(int(ds[l]['score']) for ds, l in zip(doc_ids, locs))))
                 for i in range(len(locs)):
                     locs[i] += 1
             else:
