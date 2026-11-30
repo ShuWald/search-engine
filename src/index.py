@@ -172,7 +172,9 @@ def merge_inverts(out, files):
         postings: list = []
         for i in range(n):
             doc_map = ind_doc_id[i]
-            postings.extend([(doc_map[kv['id']], kv['score']) for kv in indices[i]._postings(term)])
+            fresh = indices[i]._postings(term)
+            ids, scores = fresh['id'], fresh['score']
+            postings.extend([(doc_map[k], v) for k, v in zip(ids, scores)])
         # postings = np.concat(*postings_lists, dtype=Index.dt)
         postings.sort(key=lambda k: k[0])
         if not has_duplicates:
