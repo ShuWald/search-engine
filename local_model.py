@@ -1,7 +1,7 @@
 from langchain_ollama import ChatOllama
 
 
-MODEL = "gemma4"
+MODEL = None # Specify Ollama model here
 TEMPERATURE = 0.3
 
 PROMPT = """Summarize the following results in a concise and clear manner:"""

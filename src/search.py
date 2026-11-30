@@ -1,3 +1,5 @@
+import json
+
 from nltk import PorterStemmer, word_tokenize
 from .index import Index
 from pagerank import pagerank
@@ -7,7 +9,8 @@ class Search:
     def __init__(self, file):
         self.index = Index(file)
         self.stemmer = PorterStemmer()
-        self.R = pagerank(get_graph())
+        with open("pagerank.json", "r", encoding="utf-8") as file:
+            self.R = {int(k): float(v) for k, v in json.load(file).items()}
 
     def search(self, query):
         toks = word_tokenize(query)
