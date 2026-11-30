@@ -12,3 +12,11 @@ Files in `ANALYST`:
 Files in `DEV`:
 -\ 42494 files
 ~ 377.72 MB largest file size
+
+
+## Running Test Queries: 
+```
+python script_test_queries.py <index> <text file>
+```
+Where `<index>` is the path to the index file
+And `<text file>` is the path to the text file, currently `test_queries.txt`
