@@ -10,7 +10,6 @@ logs/
 tmp/
 stuff/
 
-
 *.jsonl
 *.json
 *.index
