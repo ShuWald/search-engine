@@ -262,7 +262,7 @@ class Index:
     def ranking(self, tokens, k = 10):
         # calculate df
 
-        idfscores = dict()
+        idf_scores = dict()
         tfidf = dict()
 
         # query words 
@@ -273,7 +273,7 @@ class Index:
                 return[]
             else:
                 idf = math.log10(self.num_docs/df)
-                idfscores[tok] = idf
+                idf_scores[tok] = idf
 
         matches = self.query(tokens)
         # for each matching page, compute tfidf 
@@ -283,11 +283,77 @@ class Index:
             for i in range(len(tokens)):
                tok = tokens[i]
                tf = tfs[i]
-               total_tf_idf_score += (1+math.log10(tf))*idfscores[tok]
+               total_tf_idf_score += (1+math.log10(tf))*idf_scores[tok]
             tfidf[url] = total_tf_idf_score
 
         scored_urls = [(score, url) for url, score in tfidf.items()]
         topk = heapq.nlargest(k, scored_urls)
 
         return [url for score, url in topk]
-        
+
+    def soft_conjunction_ranking(self, tokens, k = 10):
+        idf_threshold = 0.4 
+        min_query_prop = 0.75 
+        N = self.num_docs
+
+        idf_scores = dict()
+        postings_per_tok = dict() 
+
+        for tok in tokens:
+            postings = self._postings(tok)
+            df = len(postings)
+            if df == 0: 
+                continue
+            idf_scores[tok] = math.log10(N/df)
+            postings_per_tok[tok] = postings
+
+
+        if (len(idf_scores) == 0):
+            return[]
+
+        new_query = []
+        for tok in idf_scores:
+            if idf_scores[tok] >= idf_threshold:
+                new_query.append(tok)
+
+        if not new_query:
+            new_query = list(idf_scores)
+
+        match_frequency = dict() 
+        scores = dict()
+
+        for tok in new_query:
+            idf = idf_scores[tok]
+            for posting in postings_per_tok[tok]:
+                page = int(posting['id'])
+                tf = int(posting['score'])
+                match_frequency[page] = match_frequency.get(page, 0) + 1
+                scores[page] = scores.get(page, 0) +  (1 + math.log10(tf)) * idf 
+
+        n = len(new_query)
+        min_matches = math.ceil(min_query_prop * n)
+
+        while True: 
+            candidates = []
+            for page in match_frequency:
+                if match_frequency[page] >= min_matches:
+                    candidates.append(page)
+
+            if min_matches <= 1 or len(candidates) >=k:
+                break
+            min_matches -= 1
+
+        scored_pages = []
+        for page in candidates:
+            scored_pages.append((scores[page], page))
+
+
+        topk = heapq.nlargest(k, scored_pages)
+        results = []
+
+        for score, page in topk:
+            results.append(self.doc_urls[page])
+
+        return results
+
+
