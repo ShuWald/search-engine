@@ -259,6 +259,13 @@ class Index:
                         locs[i] += 1
         return result
 
+    # Avoids disk reads specifically for document frequency
+    def _df(self, token: str) -> int:
+        if token not in self.term_ranges:
+            return 0
+        start, end = self.term_ranges[token]
+        return (end - start) // self.dt.itemsize
+
     def ranking(self, tokens, k = 10):
         # calculate df
 
@@ -267,7 +274,9 @@ class Index:
 
         # query words 
         for tok in tokens:
-            df = len(self._postings(tok))
+            # Use _df instead of _postings
+            df = self._df(tok)
+            # df = len(self._postings(tok))
      
             if(df == 0):
                 return[]
