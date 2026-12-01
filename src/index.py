@@ -1,3 +1,5 @@
+import re
+import heapq
 from pylab import ndarray
 from collections import defaultdict, Counter
 import json
@@ -18,7 +20,7 @@ def flat(xss: list[Iterable]) -> list:
         out.extend(xs)
     return out
 
-k_chunksize = 2000
+k_chunksize = 1000
 
 def find_files(end: str, dirs: list[Path] | Path) -> list[Path]:
     if isinstance(dirs, list):
@@ -111,6 +113,7 @@ def invert_chunk(out, chunk, log):
             doc_id = doc_ids[url] = len(doc_ids)
             for word, weight in wordweights.items():
                 word_postings[word].append((doc_id, weight))
+
     term_locs: dict[str, int] = {}
     x = bytes()
     words = sorted(word_postings.keys())
@@ -162,11 +165,10 @@ def merge_inverts(out, files):
                 all_doc_urls[new_id] = url
                 num_docs += 1
             ind_doc_id[i][doc] = new_id
-        all_terms.update(ind.term_ranges.keys())
+        all_terms.update(ind.term_interval.keys())
     all_terms: list[str] = list(all_terms)
 
     dt = np.dtype([('id', '>H'), ('score', '>H')])
-    term_postings: list[tuple[str, list]] = []
     has_duplicates = 0
 
     with open(out, "wb") as f:
@@ -198,7 +200,7 @@ def merge_inverts(out, files):
                 f.write(int(score).to_bytes(int_width, byteorder='big'))
                 pos += int_width * 2
 
-        json_offsets = 8 + sum(len(ps[1]) for ps in term_postings) * int_width * 2
+        json_offsets = pos
 
         f.seek(0)
         f.write((json_offsets).to_bytes(8, byteorder='big'))
@@ -213,11 +215,19 @@ def merge_inverts(out, files):
 
 class Index:
     dt = np.dtype([('id', '>H'), ('score', '>H')])
+    max_cache = 2**16
 
     def __init__(self, filename):
         self.filename = filename
-        self.term_ranges: dict[str, tuple[int, int]]
+        self.intervals: list[tuple[int, int, str]]
+        self.term_interval: dict[str, int]
         self.doc_urls: dict[int, str]
+
+        self.cache_classes: dict[int, tuple[int, int, list[str]]] = {} # numpy base id -> size, usage recency, set of tokens
+        self.cache_arrays: dict[str, np.ndarray] = {} # token -> postings
+        self.cache_size = 0 # in number of postings
+        self.cache_tick = 0
+
         self._open()
 
     def _open(self):
@@ -228,7 +238,11 @@ class Index:
         line1 = f.readline()
         term_locs = sorted(json.loads(line1).items(), key=lambda x: x[1])
         next_locs = sorted([t[1] for t in term_locs])[1:] + [json_index]
-        self.term_ranges = { kv[0]: (kv[1], r) for kv, r in zip(term_locs, next_locs) }
+
+        term_ranges = [(kv[0], (kv[1], r)) for kv, r in zip(term_locs, next_locs)]
+        self.intervals = [(r[0], r[1], tok) for tok, r in term_ranges]
+        self.term_interval = dict(zip([x[0] for x in term_ranges], range(len(self.intervals))))
+
         line2 = f.readline()
         self.doc_urls = { i: doc for doc, i in json.loads(line2).items() }
         self.num_docs: int = len(self.doc_urls)
@@ -237,19 +251,94 @@ class Index:
     def summary(self):
         print(f"Index {self.filename} has:")
         print(f"    documents: {len(self.doc_urls)}")
-        sizes = sorted([b-a for a, b in self.term_ranges.values()])
+        print(f"    top terms: {[(abc[2], (abc[1]-abc[0])//4) for abc in sorted(self.intervals, key=lambda abc: abc[1]-abc[0])][-10:]}")
+        sizes = sorted([b-a for a, b, _ in self.intervals])
         n_terms = len(sizes)
+        s = self.dt.itemsize
         print(f"    indexed terms: {n_terms}")
-        print(f"    average postings per term: {sum(sizes) / n_terms}")
-        print(f"    deciles: {[sizes[int((n_terms-1)*n/10)] for n in range(0, 11)]}")
+        print(f"    average postings per term: {sum(sizes) / s / n_terms}")
+        print(f"    deciles: {[sizes[int((n_terms-1)*n/10)]//s for n in range(0, 11)]}")
+
+    def _cache_delete(self, token: str):
+        if token in self.cache_arrays:
+            size, _, toks = self.cache_classes.pop(id(self.cache_arrays[token].base))
+            for tok in toks:
+                self.cache_arrays.pop(tok)
+            self.cache_size -= size
+            # print(f"Cleared postings from cache: size now {self.cache_size}, -{size}")
+
+    def _cache_get(self, token: str) -> np.ndarray | None:
+        if token in self.cache_arrays:
+            array = self.cache_arrays[token]
+            base = array.base if array.base is not None else array
+            i = id(base)
+            if i in self.cache_classes:
+                size, _, toks = self.cache_classes[i]
+                self.cache_tick += 1
+                self.cache_classes[id(array)] = size, self.cache_tick, toks
+            else:
+                assert False, "missing from cache_classes"
+            return array
+        return None
+
+    def _cache_add(self, token: str, array: np.ndarray) -> np.ndarray:
+        base_id = id(array.base)
+        base = array.base
+        if base is None:
+            base = array
+        if (cache := self._cache_get(token)) is not None:
+            return cache
+        self.cache_arrays[token] = array
+        self.cache_tick += 1
+
+        if base_id in self.cache_classes:
+            size, _, toks = self.cache_classes[base_id]
+            if token not in toks:
+                toks.append(token)
+            self.cache_classes[base_id] = (size, self.cache_tick, toks)
+        else:
+            self.cache_classes[base_id] = (base.size, self.cache_tick, [token])
+            self.cache_size += base.size
+            if self.cache_size > self.max_cache:
+                delete_item = min(self.cache_classes.items(), key=lambda base_sizetimetokens: base_sizetimetokens[1][1])
+                self._cache_delete(delete_item[1][2][0])
+        return array
 
     def _postings(self, token: str) -> np.ndarray:
-        if token not in self.term_ranges:
+        if token not in self.term_interval:
             return np.array([], dtype=self.dt)
-        r = self.term_ranges[token]
-        m = (r[1]-r[0])//self.dt.itemsize
-        self.file.seek(r[0])
-        return np.fromfile(self.file, count=m, dtype=self.dt)
+        if (cached := self._cache_get(token)) is not None:
+            return cached
+        begin = self.term_interval[token]
+
+        min_read = 2**12 # minimum to read in bytes
+        s = self.dt.itemsize
+
+        r = self.intervals[begin]
+        ranges: list[tuple[int, int, str]] = []
+        next_read = (r[1]-r[0])//self.dt.itemsize
+        # read just up to 16k but not more unncessarily
+        i = begin
+        while next_read <= min_read or len(ranges) == 0:
+            ranges.append(r)
+            i += 1
+            if i < len(self.intervals):
+                prev = r
+                r = self.intervals[i]
+                assert prev[1] == r[0]
+                next_read += (r[1]-r[0])//s
+            else:
+                break
+
+        self.file.seek(ranges[0][0])
+        total_count = (ranges[-1][1]-ranges[0][0])//s
+        base = np.fromfile(self.file, count=total_count, dtype=self.dt)
+        offset = ranges[0][0]
+        for r in ranges:
+            self._cache_add(r[2], base[(r[0]-offset)//s:(r[1]-offset)//s])
+        array = self._cache_get(token)
+        assert array is not None, f"missing token just added to cache `{re.escape(token)}`"
+        return array
 
     def query(self, tokens: list[str]) -> list[tuple[str, list[float]]]:
         if len(tokens) == 0:
