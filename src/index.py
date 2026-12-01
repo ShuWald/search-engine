@@ -249,7 +249,7 @@ class Index:
             # TODO: broken on multiple input
             min_id = min(ds[l]['id'] for ds, l in zip(doc_ids, locs))
             if all(ds[l]['id'] == min_id for ds, l in zip(doc_ids, locs)):
-                result.append((self.doc_urls[min_id], list(ds[l]['score'] for ds, l in zip(doc_ids, locs))))
+                result.append((self.doc_urls[min_id], list(int(ds[l]['score']) for ds, l in zip(doc_ids, locs))))
                 for i in range(len(locs)):
                     locs[i] += 1
             else:
@@ -300,7 +300,7 @@ class Index:
 
         return [url for score, url in topk]
 
-    def soft_conjunction_ranking(self, tokens, k = 10):
+    def soft_conjunction_ranking(self, tokens, k = 10, contain_scores = False):
         idf_threshold = 0.4 
         min_query_prop = 0.75 
         N = self.num_docs
@@ -361,7 +361,10 @@ class Index:
         results = []
 
         for score, page in topk:
-            results.append(self.doc_urls[page])
+            if contain_scores:
+                results.append((self.doc_urls[page], score))
+            else:
+                results.append(self.doc_urls[page])
 
         return results
 
