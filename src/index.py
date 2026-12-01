@@ -18,7 +18,7 @@ def flat(xss: list[Iterable]) -> list:
         out.extend(xs)
     return out
 
-k_chunksize = 100
+k_chunksize = 2000
 
 def find_files(end: str, dirs: list[Path] | Path) -> list[Path]:
     if isinstance(dirs, list):
