@@ -15,7 +15,7 @@ class Search:
         with open("pagerank.json", "r", encoding="utf-8") as file:
             self.R = {int(k): float(v) for k, v in json.load(file).items()}
 
-    def search(self, query):
+    def search(self, query, k = 10, alpha = .75):
         toks = word_tokenize(query)
         syms = [self.stemmer.stem(tok) for tok in toks]
         urls = self.scoring_function(syms)
