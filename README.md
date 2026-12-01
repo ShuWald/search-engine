@@ -15,6 +15,17 @@ python index_create <index_file> [data_directory ...] [-f]
 `[data_directory ...]` — Directories containing files to index.\
 `-f` — Overwrite an existing index.
 
+Files in `DEV`:
+-\ 42494 files
+~ 377.72 MB largest file size
+
+
+## Running Test Queries: 
+```
+python script_test_queries.py <index> <text file>
+```
+Where `<index>` is the path to the index file
+And `<text file>` is the path to the text file, currently `test_queries.txt`
 ### `index_query`
 Performs a hard-match query against an existing index.
 
