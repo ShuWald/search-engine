@@ -311,7 +311,7 @@ class Index:
             return cached
         begin = self.term_interval[token]
 
-        min_read = 2**12 # minimum to read in bytes
+        min_read = 2**10 # minimum to read in bytes
         s = self.dt.itemsize
 
         r = self.intervals[begin]
