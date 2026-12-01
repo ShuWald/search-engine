@@ -5,3 +5,5 @@ pyreadline3
 matplotlib
 langchain-ollama
 lxml
+ijson
+langchain_text_splitters

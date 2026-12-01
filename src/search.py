@@ -5,13 +5,16 @@ from .index import Index
 from pagerank import pagerank
 from GraphGeneration import get_graph, get_ID
 import heapq
+from content_retriever import ContentRetriever
 
 class Search:
     def __init__(self, file):
         self.index = Index(file)
         self.stemmer = PorterStemmer()
+        self.content_retriever = ContentRetriever()
         with open("pagerank.json", "r", encoding="utf-8") as file:
             self.R = {int(k): float(v) for k, v in json.load(file).items()}
+            
 
     def search(self, query, k = 10, alpha = .75):
         toks = word_tokenize(query)
@@ -55,5 +58,8 @@ class Search:
         return urls
 
     # Function responsible for fetching site contents given urls
-    def placeholder_function(self, results: list[str]) -> dict:
-        return {url: "Not Implemented" for url in results}
+    def retrieve_contents(self, results: list[str]) -> dict[str, str | None]:
+        return {
+            url: self.content_retriever.get_content(url)
+            for url in results
+        }

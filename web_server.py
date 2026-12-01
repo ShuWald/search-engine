@@ -68,7 +68,7 @@ def DisplaySearch():
 @web_server.route("/summarize", methods=["POST"])
 def Summarize():
     results = json.loads(request.form.get("results", "[]"))
-    site_contents = search.placeholder_function(results)
+    site_contents = search.retrieve_contents(results)
     summary = summarize_results(site_contents)
     if summary is None:
         return jsonify(error="Summary generation is not configured."), 500
