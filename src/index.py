@@ -203,6 +203,7 @@ def merge_inverts(out, files):
         f.seek(0)
         f.write((json_offsets).to_bytes(8, byteorder='big'))
 
+        f.seek(json_offsets)
         f.write(json.dumps(term_locs).encode())
         f.write("\n".encode())
         f.write(json.dumps(all_doc_ids).encode())
@@ -235,12 +236,12 @@ class Index:
 
     def summary(self):
         print(f"Index {self.filename} has:")
-        print(f"    documents: {self.doc_urls}")
+        print(f"    documents: {len(self.doc_urls)}")
         sizes = sorted([b-a for a, b in self.term_ranges.values()])
         n_terms = len(sizes)
-        print(f"    indexed terms: {len(sizes)}")
+        print(f"    indexed terms: {n_terms}")
         print(f"    average postings per term: {sum(sizes) / n_terms}")
-        print(f"    quantiles: {[sizes[int(n_terms*n/10)] for n in range(0, 11)]}")
+        print(f"    deciles: {[sizes[int((n_terms-1)*n/10)] for n in range(0, 11)]}")
 
     def _postings(self, token: str) -> np.ndarray:
         if token not in self.term_ranges:
