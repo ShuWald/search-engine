@@ -1,3 +1,4 @@
+from multiprocessing import Pool
 from pathlib import Path
 import sys
 from src.index import merge_inverts
@@ -26,9 +27,10 @@ def main():
         os.mkdir(Path(args.index).parent)
 
     try:
-        merge_inverts(args.index, args.input)
+        with Pool() as pool:
+            merge_inverts(args.index, args.input)
     except KeyboardInterrupt:
-        print("Indexing interrupted by user.")
+        print("Index merge interrupted by user.")
     except Exception as e:
         print(f"Exception occurred: {e}")
         raise

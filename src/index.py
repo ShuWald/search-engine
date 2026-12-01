@@ -168,35 +168,41 @@ def merge_inverts(out, files):
     dt = np.dtype([('id', '>H'), ('score', '>H')])
     term_postings: list[tuple[str, list]] = []
     has_duplicates = 0
-    for term in sorted(all_terms):
-        postings: list = []
-        for i in range(n):
-            doc_map = ind_doc_id[i]
-            fresh = indices[i]._postings(term)
-            ids, scores = fresh['id'], fresh['score']
-            postings.extend([(doc_map[k], v) for k, v in zip(ids, scores)])
-        # postings = np.concat(*postings_lists, dtype=Index.dt)
-        postings.sort(key=lambda k: k[0])
-        if not has_duplicates:
-            counts = Counter([p[0] for p in postings])
-            for doc, count in counts.items():
-                if count > 1:
-                    print(f"Duplicate doc ids found for {all_doc_urls[doc]}")
-                # has_duplicates = True
-        term_postings.append((term, postings))
 
-    int_width = 2
-    json_offsets = 8 + sum(len(ps[1]) for ps in term_postings) * int_width * 2
-    term_locs: dict[str, int] = {}
-    pos = 8
     with open(out, "wb") as f:
-        f.write((json_offsets).to_bytes(8, byteorder='big'))
-        for term, postings in term_postings:
+        int_width = 2
+        term_locs: dict[str, int] = {}
+
+        f.write((0).to_bytes(8, byteorder='big')) # temporary, will seek back later
+        pos = 8
+
+        for term in sorted(all_terms):
+            postings: list = []
+            for i in range(n):
+                doc_map = ind_doc_id[i]
+                fresh = indices[i]._postings(term)
+                ids, scores = fresh['id'], fresh['score']
+                postings.extend([(doc_map[k], v) for k, v in zip(ids, scores)])
+            # postings = np.concat(*postings_lists, dtype=Index.dt)
+            postings.sort(key=lambda k: k[0])
+            if not has_duplicates:
+                counts = Counter([p[0] for p in postings])
+                for doc, count in counts.items():
+                    if count > 1:
+                        print(f"Duplicate doc ids found for {all_doc_urls[doc]}")
+                    # has_duplicates = True
+
             term_locs[term] = pos
             for doc_id, score in postings:
                 f.write(int(doc_id).to_bytes(int_width, byteorder='big'))
                 f.write(int(score).to_bytes(int_width, byteorder='big'))
                 pos += int_width * 2
+
+        json_offsets = 8 + sum(len(ps[1]) for ps in term_postings) * int_width * 2
+
+        f.seek(0)
+        f.write((json_offsets).to_bytes(8, byteorder='big'))
+
         f.write(json.dumps(term_locs).encode())
         f.write("\n".encode())
         f.write(json.dumps(all_doc_ids).encode())
@@ -226,6 +232,15 @@ class Index:
         self.doc_urls = { i: doc for doc, i in json.loads(line2).items() }
         self.num_docs: int = len(self.doc_urls)
         # TODO: cache common words?
+
+    def summary(self):
+        print(f"Index {self.filename} has:")
+        print(f"    documents: {self.doc_urls}")
+        sizes = sorted([b-a for a, b in self.term_ranges.values()])
+        n_terms = len(sizes)
+        print(f"    indexed terms: {len(sizes)}")
+        print(f"    average postings per term: {sum(sizes) / n_terms}")
+        print(f"    quantiles: {[sizes[int(n_terms*n/10)] for n in range(0, 11)]}")
 
     def _postings(self, token: str) -> np.ndarray:
         if token not in self.term_ranges:
