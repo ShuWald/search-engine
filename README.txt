@@ -24,11 +24,12 @@ nltk.download('punkt_tab')
 `-f` — Overwrite an existing index.
 
 2. Create the pagerank support files.
-> run GraphGeneration.py to get a graph.txt (provided in this repo)
+> run GraphGeneration.py to get a graph.txt (provided in this repo, and is this unneeded)
 > run page_rank_generate.py to get a pagerank.json file containing document ID's and their respective pagerank values
 Command Line:
-% python3 GraphGeneration.py
+% python3 GraphGeneration.py (UNNEEDED AS graph.txt is provided)
 % python3 page_rank_generate.py
+NOTE: ensure no file is named graph.txt within the directory for this project
 
 
 3. Search the index - either commandline arguments or interactively.
