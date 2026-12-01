@@ -4,6 +4,7 @@ from nltk import PorterStemmer, word_tokenize
 from .index import Index
 from pagerank import pagerank
 from GraphGeneration import get_graph, get_ID
+import heapq
 
 class Search:
     def __init__(self, file):
@@ -15,7 +16,7 @@ class Search:
     def search(self, query, k = 10, alpha = .75):
         toks = word_tokenize(query)
         syms = [self.stemmer.stem(tok) for tok in toks]
-        scored_urls = self.index.soft_conjunction_ranking(syms, k = 40, contain_scores = True)
+        scored_urls = self.index.soft_conjunction_ranking(syms, k = 200, contain_scores = True)
         if not scored_urls:
             return []  
 
@@ -47,12 +48,10 @@ class Search:
             aggregate_score = alpha * norm_tfidf + (1-alpha)*norm_pr
             aggregate.append((aggregate_score, url))
 
-        aggregate.sort(reverse=True)
-
+        topk = heapq.nlargest(k, aggregate)
         urls = []
-        for aggregate_score, url in aggregate[:k]:
+        for aggregate_score, url in topk:
             urls.append(url)
-
         return urls
 
     # Function responsible for fetching site contents given urls

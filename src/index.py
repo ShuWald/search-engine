@@ -341,6 +341,7 @@ class Index:
 
         n = len(new_query)
         min_matches = math.ceil(min_query_prop * n)
+        min_pages = k if k is not None else 10
 
         while True: 
             candidates = []
@@ -348,7 +349,7 @@ class Index:
                 if match_frequency[page] >= min_matches:
                     candidates.append(page)
 
-            if min_matches <= 1 or len(candidates) >=k:
+            if min_matches <= 1 or len(candidates) >= min_pages:
                 break
             min_matches -= 1
 
@@ -356,8 +357,10 @@ class Index:
         for page in candidates:
             scored_pages.append((scores[page], page))
 
-
-        topk = heapq.nlargest(k, scored_pages)
+        if k is  None: 
+            topk = scored_pages
+        else:
+            topk  = heapq.nlargest(k, scored_pages)
         results = []
 
         for score, page in topk:
